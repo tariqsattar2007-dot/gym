@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>جدول التمرين</title>
+<meta name="claude:search" content="سجل تمرين جيم بالعربي من خمسة أيام. بتكتب الوزن والعدات لكل مجموعة، وتشوف أرقام آخر مرة، وتعدّل التمارين. Workout log, gym tracker.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1d4ed8">
+<style>
+:root{color-scheme:light;--bg:#eef0f3;--card:#fff;--ink:#14213d;--mute:#4b5563;--line:#cbd2dc;--blue:#1d4ed8;--on:#fff;--done:#fde9a9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f172a;--card:#1c2740;--ink:#eef2ff;--mute:#aab4c8;--line:#3b4763;--blue:#3b6ef0;--on:#fff;--done:#4d4118}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f172a;--card:#1c2740;--ink:#eef2ff;--mute:#aab4c8;--line:#3b4763;--blue:#3b6ef0;--on:#fff;--done:#4d4118}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:14px}
+button,input{font:inherit;color:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.tabs{display:flex;gap:6px}.tabs button{flex:1;padding:4px}.on,.main{background:var(--blue)!important;color:var(--on)!important;border-color:var(--blue)!important}
+section{background:var(--card);border-radius:14px;padding:12px;margin-top:12px}
+.name{width:100%;font-weight:700;border-color:transparent}
+.row{display:grid;grid-template-columns:24px 1fr 1fr 48px;gap:8px;margin-top:8px;align-items:center}
+.row input{width:100%;min-width:0;text-align:center}.done input{background:var(--done)}
+small{color:var(--mute);display:block;margin-top:6px}
+.acts{display:flex;gap:8px;margin-top:8px}.acts button{flex:1}
+.wide{width:100%;margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+<h1 id="h" style="margin:4px 0 10px"></h1>
+<nav class="tabs" id="tabs"></nav>
+<div id="list"></div>
+<button class="wide" id="add">إضافة تمرين</button>
+<button class="wide main" id="finish">خلصت التمرين، احفظ</button>
+<button class="wide" id="rest">راحة 90 ثانية</button>
+<small id="msg" role="status"></small>
+<section><b>آخر التمرينات</b><div id="hist"></div></section>
+<button class="wide" id="copy">انسخ نسخة احتياطية</button>
+<button class="wide" id="restore">استرجع نسخة احتياطية</button>
+</main>
+<script>
+const P=s=>s.split(',').map(x=>{const[n,c]=x.split(':');return{n,s:Array.from({length:+c},()=>({w:'',r:'',d:0}))}});
+const fresh=()=>({day:0,hist:[],days:[
+{t:'لاتس وضهر وكتف خلفي وباي',e:P('سحب عالي:4,بول أوفر سنجل:2,سحب أرضي كيبل:2,تي بار (ضهر علوي):3,تمرين خيري:2,كتف خلفي كيبل:2,كتف خلفي فراشة:2,باي طويل:2,باي قصير:2,براكياليس:2')},
+{t:'صدر وكتف وتراي',e:P('صدر عالي:3,صدر فراشة:3,كتف جانبي:6,كتف أمامي:3,تراي بوش داون:2,تراي لونج هيد:3')},
+{t:'رجل',e:[]},
+{t:'صدر وضهر',e:P('صدر عالي:2,صدر فراشة:2,صدر مستوي:2,سحب عالي:3,بول أوفر سنجل:2,سحب أرضي كيبل:1,تي بار (ضهر علوي):3,تمرين خيري:2')},
+{t:'كتف وباي وتراي',e:P('كتف جانبي:6,كتف خلفي كيبل:2,كتف خلفي فراشة:2,كتف أمامي:3,باي:3,تراي:3')}]});
+let S,ok=true;
+try{S=JSON.parse(localStorage.getItem('wk'))}catch(e){ok=false}
+if(!S)S=fresh();
+const $=id=>document.getElementById(id);
+const say=t=>$('msg').textContent=t;
+function save(){try{localStorage.setItem('wk',JSON.stringify(S))}catch(e){say('مش قادر أحفظ على الموبايل ده')}}
+const el=(tag,props={},...kids)=>{const x=Object.assign(document.createElement(tag),props);x.append(...kids);return x};
+function sure(b,fn){if(b.dataset.s){fn();return}const t=b.textContent;b.dataset.s=1;b.textContent='دوس تاني للتأكيد';setTimeout(()=>{delete b.dataset.s;b.textContent=t},3000)}
+function last(n){const h=S.hist.find(h=>h.e.some(e=>e.n===n));return h?h.e.find(e=>e.n===n).s:null}
+function draw(){
+const D=S.days[S.day];$('h').textContent=D.t;
+$('tabs').replaceChildren(...S.days.map((d,i)=>el('button',{textContent:'يوم '+(i+1),className:i===S.day?'on':'',onclick:()=>{S.day=i;save();draw()}})));
+$('list').replaceChildren(...D.e.map((ex,i)=>{
+const prev=last(ex.n);
+const box=el('section',{},el('input',{className:'name',value:ex.n,ariaLabel:'اسم التمرين',onchange:v=>{ex.n=v.target.value;save();draw()}}),
+el('small',{textContent:prev?'آخر مرة: '+prev.map(s=>(s.w||'-')+'×'+(s.r||'-')).join('، '):'لسه مفيش تسجيل'}));
+ex.s.forEach((s,j)=>{
+const row=el('div',{className:'row'+(s.d?' done':'')});
+const inp=(k,l)=>el('input',{inputMode:'decimal',value:s[k],placeholder:prev&&prev[j]&&prev[j][k]||l,ariaLabel:l+' مجموعة '+(j+1),oninput:v=>{s[k]=v.target.value;save()}});
+row.append(el('b',{textContent:j+1}),inp('w','كجم'),inp('r','عدات'),el('button',{textContent:'✓',ariaLabel:'خلصت المجموعة '+(j+1),className:s.d?'on':'',onclick:()=>{s.d=s.d?0:1;save();draw()}}));
+box.append(row)});
+const del=el('button',{textContent:'امسح التمرين'});del.onclick=()=>sure(del,()=>{D.e.splice(i,1);save();draw()});
+box.append(el('div',{className:'acts'},
+el('button',{textContent:'+ مجموعة',onclick:()=>{ex.s.push({w:'',r:'',d:0});save();draw()}}),
+el('button',{textContent:'− مجموعة',onclick:()=>{const s=ex.s.at(-1);if(ex.s.length>1&&!s.w&&!s.r){ex.s.pop();save();draw()}else say('امسح أرقام آخر مجموعة الأول')}}),del));
+return box}));
+$('hist').replaceChildren(...S.hist.slice(0,10).map(h=>el('details',{},el('summary',{textContent:h.date+' · '+h.t,style:'padding:10px 0'}),...h.e.map(e=>el('small',{textContent:e.n+': '+e.s.map(s=>(s.w||'-')+'×'+(s.r||'-')).join('، ')})))));
+}
+$('add').onclick=()=>{S.days[S.day].e.push(P('تمرين جديد:3')[0]);save();draw()};
+$('finish').onclick=()=>{const D=S.days[S.day];
+const e=D.e.map(x=>({n:x.n,s:x.s.filter(s=>s.w||s.r||s.d).map(s=>({w:s.w,r:s.r}))})).filter(x=>x.s.length);
+if(!e.length){say('سجل مجموعة واحدة على الأقل');return}
+S.hist.unshift({date:new Date().toLocaleDateString('ar-EG'),t:D.t,e});
+D.e.forEach(x=>x.s=x.s.map(()=>({w:'',r:'',d:0})));save();draw();say('اتحفظ التمرين')};
+let T;$('rest').onclick=()=>{clearInterval(T);const end=Date.now()+90000,b=$('rest');T=setInterval(()=>{const s=Math.ceil((end-Date.now())/1000);b.textContent=s>0?'الراحة: '+s:'خلصت الراحة، ابدأ';if(s<=0)clearInterval(T)},250)};
+$('copy').onclick=()=>navigator.clipboard.writeText(JSON.stringify(S)).then(()=>say('اتنسخت، الزقها في الملاحظات'),()=>say('النسخ مش متاح هنا'));
+$('restore').onclick=()=>{const t=prompt('الزق النسخة الاحتياطية هنا');if(!t)return;try{const n=JSON.parse(t);if(!Array.isArray(n.days)||!Array.isArray(n.hist))throw 0;if(!confirm('النسخة دي هتمسح البيانات الحالية. تكمل؟'))return;S=n;save();draw();say('رجعت البيانات')}catch(e){say('النسخة مش سليمة')}};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+draw();if(!ok)say('الحفظ مش متاح على المتصفح ده');
+</script>
+</body>
+</html>
